@@ -1,11 +1,30 @@
+/* Static shell plus a bounded cache for derived medical images only. */
 'use strict';
-const NAME='wmu-site-atlas-15b30ea2d46b-rootfix20261127-years20261128';
-const PREFIX='wmu-site-atlas-';
-const BASE=new URL(self.registration.scope);
-const FILES=['source-year-data.js?v=20261128-source-years','source-years-ui.js?v=20261128-source-years','source-years.css?v=20261128-source-years','./','index.html','styles.css?v=20261125-ra-15b30ea2d46b','site-links.js?v=20261125-ra-15b30ea2d46b','data.js?v=20261125-ra-15b30ea2d46b','learning.js?v=20261125-ra-15b30ea2d46b','app.js?v=20261128-source-years','favicon.svg','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png'].map(p=>new URL(p,BASE).href);
-const INDEX=new URL('index.html',BASE).href;
-const STATIC=new Set(FILES);
-const FRESH=new Set(['data.js','site-links.js'].map(p=>new URL(p,BASE).pathname));
-self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==BASE.origin||r.headers.has('authorization'))return;const navigation=r.mode==='navigate'&&(u.pathname===BASE.pathname||u.pathname===new URL('index.html',BASE).pathname);if(navigation&&!u.search){e.respondWith((async()=>{const c=await caches.open(NAME);try{const response=await fetch(r);if(response.ok)await c.put(INDEX,response.clone());return response;}catch{return await c.match(INDEX)||new Response('当前离线，请联网后重新打开。',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});}})());return;}if(STATIC.has(u.href))e.respondWith(caches.open(NAME).then(async c=>{const old=await c.match(r);if(FRESH.has(u.pathname)){try{const response=await fetch(r);if(response.ok){await c.put(r,response.clone());return response;}return old||response;}catch{return old||new Response('当前离线，目录尚未缓存。',{status:503});}}if(old)return old;const response=await fetch(r);if(response.ok&&response.type!=='opaque')await c.put(r,response.clone());return response;}));});
+const PREFIX="wmu-site-atlas-", NAME=PREFIX+"20261205-library-v1-748af5f0b6a7", IMAGES=NAME+'-images';
+const BASE=new URL(self.registration.scope), INDEX=new URL('index.html',BASE).href;
+const FILES=["./", "index.html", "./favicon.svg", "./icons/apple-touch-icon.png", "./manifest.webmanifest", "./styles.css?v=20261205-library-v1-748af5f0b6a7", "./site-links.js?v=20261205-library-v1-748af5f0b6a7", "./source-year-data.js?v=20261205-library-v1-748af5f0b6a7", "./source-years-ui.js?v=20261205-library-v1-748af5f0b6a7", "./data.js?v=20261205-library-v1-748af5f0b6a7", "./learning.js?v=20261205-library-v1-748af5f0b6a7", "./medical-library.css?v=20261205-library-v1-748af5f0b6a7", "./medical-library-config.js?v=20261205-library-v1-748af5f0b6a7", "./medical-library.js?v=20261205-library-v1-748af5f0b6a7", "./histology/histology.css?v=20261205-library-v1-748af5f0b6a7", "./histology/study-index.js?v=20261205-library-v1-748af5f0b6a7", "./histology/histology.js?v=20261205-library-v1-748af5f0b6a7", "./app.js?v=20261205-library-v1-748af5f0b6a7", "./source-years.css?v=20261205-library-v1-748af5f0b6a7", "icons/icon-192.png"].map(path=>new URL(path,BASE).href), STATIC=new Set(FILES);
+const MAX_IMAGES=60, MAX_BYTES=32*1024*1024, MAX_AGE=7*24*60*60*1000;
+self.addEventListener('install',event=>event.waitUntil(caches.open(NAME).then(cache=>cache.addAll(FILES))));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==NAME&&key!==IMAGES).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
+self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting();});
+async function storeImage(cache,request,response){
+ const blob=await response.blob();if(blob.size>3*1024*1024)return;
+ const headers=new Headers(response.headers);headers.set('x-study-bytes',String(blob.size));headers.set('x-study-cached-at',String(Date.now()));
+ await cache.put(request,new Response(blob,{status:response.status,statusText:response.statusText,headers}));
+ const keys=await cache.keys();let total=0;const sizes=[];
+ for(const key of keys){const value=await cache.match(key);const size=Number(value?.headers.get('x-study-bytes'))||0;sizes.push(size);total+=size;}
+ while(keys.length>MAX_IMAGES||total>MAX_BYTES){const key=keys.shift();total-=sizes.shift()||0;await cache.delete(key);}
+}
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==BASE.origin||request.headers.has('authorization'))return;
+ const navigation=request.mode==='navigate'&&(url.pathname===BASE.pathname||url.pathname===new URL('index.html',BASE).pathname);
+ if(navigation&&!url.search){
+  event.respondWith((async()=>{const cache=await caches.open(NAME);try{const response=await fetch(request,{signal:AbortSignal.timeout(8000)});if(response.ok)await cache.put(INDEX,response.clone());return response.ok?response:await cache.match(INDEX)||response;}catch{return await cache.match(INDEX)||new Response('当前离线，页面尚未缓存。请联网后重试。',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});}})());return;
+ }
+ if((url.pathname.startsWith(new URL('optimized/',BASE).pathname)&&url.pathname.endsWith('.webp'))||(url.pathname.startsWith(new URL('histology/assets/',BASE).pathname)&&/\.(?:webp|jpg)$/.test(url.pathname))){
+  event.respondWith((async()=>{const cache=await caches.open(IMAGES),saved=await cache.match(request);if(saved&&Date.now()-Number(saved.headers.get('x-study-cached-at'))<MAX_AGE)return saved;const response=await fetch(request);if(response.ok)await storeImage(cache,request,response.clone()).catch(()=>{});return response;})());return;
+ }
+ if(url.pathname.startsWith(new URL('histology/data/',BASE).pathname)&&url.pathname.endsWith('.json')){event.respondWith((async()=>{const cache=await caches.open(NAME);try{const response=await fetch(request);if(response.ok)await cache.put(request,response.clone());return response;}catch{return await cache.match(request)||new Response('{}',{status:503,headers:{'Content-Type':'application/json'}});}})());return;}
+ if(STATIC.has(url.href))event.respondWith(caches.open(NAME).then(async cache=>{const saved=await cache.match(request);if(saved)return saved;const response=await fetch(request);if(response.ok)await cache.put(request,response.clone()).catch(()=>{});return response;}));
+});

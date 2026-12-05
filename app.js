@@ -1,16 +1,100 @@
+/* Generated performance runtime; source: course-atlas/shared */
+window.StudyBuildVersion="20261205-library-v1-748af5f0b6a7";
 (() => {
   'use strict';
-  const Years=window.SourceYears;
-  const D=window.STUDY_DATA,Links=window.StudyLinks,$=s=>document.querySelector(s);
-  if(!D){$('#main').textContent='课程目录未载入，请确认data.js与本页面放在一起。';return;}
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const target = () => document.querySelector('#main, #app');
+  function fail(message = '页面资料暂时无法载入。请重试，或返回课程首页。') {
+    const el = target();
+    if (el) el.innerHTML = `<section class="content-panel load-error" role="alert"><h1>暂时无法打开内容</h1><p>${escape(message)}</p><button type="button" class="button" data-reload-page>重试</button> <a class="button" href="#home">返回首页</a></section>`;
+  }
+  function params(raw) {
+    const result = new URLSearchParams(raw);
+    for (const key of ['page', 'image', 'paragraph']) {
+      if (result.has(key) && !/^[1-9]\d{0,6}$/.test(result.get(key))) result.delete(key);
+    }
+    return result;
+  }
+  function page(value, first, last) {
+    const n = Number(value);
+    return Math.min(last, Math.max(first, Number.isSafeInteger(n) ? n : first));
+  }
+  // Availability remains explicit when the optional provenance UI fails to load.
+  window.SourceYears ||= {source:()=>'',question:()=>'',citation:()=>'',label:()=> '年份信息暂不可用'};
+  function parseRoute(hash, defaultPage='home') {
+    const raw=String(hash||'').replace(/^#/,'')||defaultPage, parts=raw.split('?');let tokens;
+    try { tokens=parts[0].split('/').map(decodeURIComponent); } catch { tokens=['missing']; }
+    if(raw.length>8192)tokens=['missing'];
+    return {name:tokens[0]||defaultPage,id:tokens[1]||'',path:tokens.join('/')||defaultPage,params:params(parts.slice(1).join('?'))};
+  }
+  window.StudyRuntime = {fail, params, page, escape, parseRoute};
+  document.addEventListener('DOMContentLoaded',()=>{if(!window.StudyBooted)fail('必要脚本未载入，请重试。');});
+  const base = new URL('./', location.href);
+  function variant(original, size = 'preview') {
+    try {
+      const url = new URL(original, location.href);
+      if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return original;
+      const path = decodeURIComponent(url.pathname.slice(base.pathname.length));
+      if (!/^(?:images|netter|study-images|assets)\/.+\.(?:jpe?g|png)$/i.test(path)) return original;
+      return new URL('optimized/' + path + (size === 'thumb' ? '.thumb.webp' : '.preview.webp'), base).href + '?v=20261201-p2';
+    } catch { return original; }
+  }
+  function image(original, options = {}) {
+    const src = variant(original, options.size);
+    const dimensions = options.width && options.height ? ` width="${Number(options.width)}" height="${Number(options.height)}"` : '';
+    return `<img src="${escape(src)}" data-medical-image data-original="${escape(original)}" data-preview="${escape(src)}" data-loading="true" alt="${escape(options.alt || '医学图片')}"${dimensions} loading="${options.eager ? 'eager' : 'lazy'}" decoding="async"${options.className ? ` class="${escape(options.className)}"` : ''}>`;
+  }
+  window.StudyMedia = {variant, image};
+  document.addEventListener('load', event => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    img.removeAttribute('data-loading');
+    if (img._mediaStatus) { img._mediaStatus.remove(); img._mediaStatus = null; }
+  }, true);
+  document.addEventListener('error', event => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !img.matches('[data-medical-image]') || img._mediaStatus) return;
+    img.hidden = true;
+    const status = document.createElement('span');
+    status.className = 'media-error'; status.setAttribute('role', 'status');
+    status.append(document.createTextNode('图片暂时无法加载。 '));
+    const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'button'; retry.textContent = '重试图片';
+    retry.addEventListener('click', () => {
+      status.remove(); img._mediaStatus = null; img.hidden = false;
+      const url = new URL(img.dataset.preview || img.dataset.original, location.href); url.searchParams.set('retry', Date.now()); img.src = url.href;
+    });
+    status.append(retry);
+    const original = document.createElement('a'); original.href = img.dataset.original; original.target = '_blank'; original.rel = 'noopener noreferrer'; original.textContent = ' 查看高清原图'; status.append(original);
+    (img.closest('button, a') || img).insertAdjacentElement('afterend', status); img._mediaStatus = status;
+  }, true);
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-reload-page]')) location.reload();
+    const button = event.target.closest('[data-load-original]');
+    if (!button) return;
+    const img = document.querySelector('#info-dialog img[data-medical-image]');
+    if (img) { img.hidden = false; img.src = img.dataset.original; button.disabled = true; button.textContent = '已载入高清原图'; }
+  });
+})();
+
+/* End generated performance runtime. */
+(() => {
+  'use strict';
+window.StudyBooted=true;
+if(!window.StudyRuntime){document.querySelector('#main,#app').innerHTML='<section role="alert"><h1>必要脚本未载入</h1><p>请检查网络后刷新页面。</p><a href="">重新打开</a></section>';return;}
+
+  const Years=window.SourceYears,Runtime=window.StudyRuntime,Media=window.StudyMedia;
+  const D=window.STUDY_DATA,Links=window.StudyLinks||{url:()=>''},$=s=>document.querySelector(s);
+  if(!D||!window.CourseLearning||!Runtime||!Media){window.StudyRuntime?.fail('课程数据或必要脚本未载入，请重试。');return;}
+  for(const key of ['chapters','resources','concepts','questions','mnemonics','crosslinks','images','books','manuals','externalResources','reviewGroups','reviewNotes','knowledgeOriginal'])if(!Array.isArray(D[key]))D[key]=[];
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const safeUrl=value=>{try{const u=new URL(value,location.href);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:'';}catch{return '';}};
-  const state={search:'',filter:'all',limit:18,questionIndex:0,selection:[],submitted:false,result:null,revealed:false,writtenAnswers:{},concept:'',pdf:null,pendingPdf:null,photos:[]};
+  const state={search:'',filter:'all',limit:6,questionIndex:0,selection:[],submitted:false,result:null,revealed:false,writtenAnswers:{},concept:'',pdf:null,pendingPdf:null,photos:[]};
   let toastTimer,installPrompt=null,lastRoute='';
   function toast(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').hidden=false;toastTimer=setTimeout(()=>{$('#toast').hidden=true},4500);}
   const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
   const store=window.CourseLearning.createStore(D.id,storage,toast);
   const items=new Map();
+  (window.HISTOLOGY_INDEX||[]).forEach(item=>items.set(item.id,item));
   (D.chapters||[]).forEach(c=>items.set('chapter:'+c.id,{id:'chapter:'+c.id,title:c.title,url:'#chapter/'+c.id,kind:'章节'}));
   (D.resources||[]).forEach(r=>items.set('source:'+r.id,{id:'source:'+r.id,title:r.name,url:'#source/'+r.id,kind:'课程资料'}));
   (D.externalResources||[]).forEach(r=>items.set('external:'+r.id,{id:'external:'+r.id,title:r.name,url:'#external/'+r.id,kind:r.type}));
@@ -20,7 +104,7 @@
   function favorite(id){const yes=store.read().favorites.includes(id);return `<button class="star" type="button" data-favorite="${esc(id)}" aria-pressed="${yes}" aria-label="${yes?'取消收藏':'收藏'}${esc(items.get(id)?.title||'此资料')}">${yes?'★':'☆'}</button>`;}
   function visit(id){if(!items.has(id))return;try{store.visit(id);}catch{}}
   function info(title,html){$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=html;const dialog=$('#info-dialog');if(!dialog.open)dialog.showModal();}
-  function route(){const raw=location.hash.slice(1)||'home',parts=raw.split('?');let tokens;try{tokens=parts[0].split('/').map(decodeURIComponent);}catch{tokens=['missing'];}return {name:tokens[0]||'home',id:tokens[1]||'',params:new URLSearchParams(parts.slice(1).join('?'))};}
+  function route(){return Runtime.parseRoute(location.hash,'home');}
   function pageHead(title,description,actions='',eyebrow=D.semester||'共享医学图谱'){return `<header class="page-head"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1>${description?`<p>${esc(description)}</p>`:''}</div>${actions?`<div class="page-actions">${actions}</div>`:''}</header>`;}
   function empty(title,body,link='',label='查看资料目录'){return `<div class="empty-state"><h2>${esc(title)}</h2><p>${esc(body)}</p>${link?`<a class="button" href="${esc(link)}">${esc(label)}</a>`:''}</div>`;}
   function search(placeholder){return `<label class="search-box"><span class="sr-only">${esc(placeholder)}</span><input data-search type="search" value="${esc(state.search)}" placeholder="${esc(placeholder)}" autocomplete="off"></label>`;}
@@ -28,12 +112,13 @@
   function chapterCard(c){return `<article class="chapter-card"><span class="pill">目录已整理</span><h3><a href="#chapter/${esc(c.id)}">${esc(c.title)}</a></h3><p>${esc(c.description||'课件与主题已归类，知识点正文分批补充。')}</p><div class="chapter-footer"><span>${c.sourceIds.length}份关联资料</span><a class="text-button" href="#chapter/${esc(c.id)}">查看章节</a></div></article>`;}
   function nav(){
     const r=route();const atlas=D.kind==='atlas';
-    const links=atlas?[['home','资料首页'],['books','解剖图谱'],['slides','组织学与病理'],['manuals','影像实训'],['photos','课件与课堂图'],['mine','收藏与最近']]:[['home','课程首页'],['chapters','章节目录'],['bank','分类题库'],['materials','课件与讲义'],['mistakes','错题本'],['mine','我的阅读']];
+    const links=atlas?[['home','资料首页'],['books','解剖图谱'],['histology','组织学图文'],['slides','组织学与病理'],['manuals','影像实训'],['photos','课件与课堂图'],['mine','收藏与最近']]:[['home','课程首页'],['chapters','章节目录'],['bank','分类题库'],['materials','课件与讲义'],['mistakes','错题本'],['mine','我的阅读']];
     const active=r.name==='chapter'?'chapters':r.name==='source'?'materials':r.name==='external'?'slides':r.name==='book'?'books':r.name==='manual'?'manuals':r.name;
     $('#main-nav').innerHTML=links.map(([id,label])=>`<a href="#${id}" class="nav-link ${active===id?'active':''}" ${active===id?'aria-current="page"':''}>${label}</a>`).join('');
     $('#chapter-nav').innerHTML=!atlas&&r.name==='chapter'?`<section class="chapter-side"><h2>本课章节</h2><nav>${D.chapters.map(c=>`<a href="#chapter/${esc(c.id)}" class="${r.id===c.id?'active':''}">${esc(c.title)}</a>`).join('')}</nav></section>`:'';
     const mobile=atlas?[['home','图谱'],['books','解剖'],['slides','组织病理'],['manuals','影像'],['mine','收藏']]:[['home','首页'],['chapters','目录'],['bank','题库'],['materials','资料'],['mine','我的']];
-    $('#mobile-nav').innerHTML=mobile.map(([id,label])=>`<a href="#${id}" class="${active===id?'active':''}" ${active===id?'aria-current="page"':''}>${label}</a>`).join('');
+    const mobileActive=r.name==='histology'?'slides':active;
+    $('#mobile-nav').innerHTML=mobile.map(([id,label])=>`<a href="#${id}" class="${mobileActive===id?'active':''}" ${mobileActive===id?'aria-current="page"':''}>${label}</a>`).join('');
   }
   function courseHome(){
     const recent=store.read().recent.map(x=>items.get(x.id)).filter(Boolean).slice(0,3);
@@ -52,28 +137,36 @@
   function minePage(){const data=store.read(),saved=data.favorites.map(id=>items.get(id)).filter(Boolean),recent=data.recent.map(r=>({...r,item:items.get(r.id)})).filter(r=>r.item);return pageHead('我的阅读','收藏、最近查看与笔记保存在当前浏览器，暂未接入云同步。')+`<section class="section-block"><div class="section-head"><h2>我的收藏</h2></div>${saved.length?`<div class="resource-list">${saved.map(x=>`<article class="resource-row"><span class="resource-mark">收藏</span><div class="resource-info"><h3><a href="${esc(x.url)}">${esc(x.title)}</a></h3><p>${esc(x.kind)}</p></div>${favorite(x.id)}</article>`).join('')}</div>`:empty('把常用资料收在这里','点击章节或资料旁的星标即可收藏。')}</section><section class="section-block"><div class="section-head"><h2>最近查看</h2></div>${recent.length?`<div class="recent-list">${recent.map(r=>`<a href="${esc(r.item.url)}"><strong>${esc(r.item.title)}</strong><small>${esc(new Date(r.time).toLocaleDateString('zh-CN'))} · ${esc(r.item.kind)}</small></a>`).join('')}</div>`:'<p class="muted">打开资料后会显示阅读记录。</p>'}</section>${D.kind!=='atlas'?'<a class="button" href="#mistakes">查看错题本</a>':''}`;}
   function missing(){return pageHead('没有找到这一页','资料目录可能已经调整。')+'<a class="button" href="#home">返回首页</a>';}
   function resetQuestion(){state.selection=[];state.submitted=false;state.result=null;state.revealed=false;}
-  function render(scroll=false){const r=route();if(lastRoute!==r.name+'/'+r.id){state.limit=18;state.search=r.params.get('q')||'';state.filter=r.params.get('kind')||'all';state.concept='';resetQuestion();}nav();let html;if(D.kind==='atlas')html=atlasPage(r);else html=({home:courseHome,chapters:chaptersPage,materials:materialsPage,bank:bankPage,mistakes:mistakesPage,mine:minePage}[r.name]?.()||(r.name==='chapter'?chapterPage(r.id):r.name==='source'?sourcePage(r.id,r.params):missing()));$('#main').innerHTML=html;document.title=(r.name==='home'?D.name:$('#main h1')?.textContent||D.name)+' · 温医大整合课程';lastRoute=r.name+'/'+r.id;if(scroll){window.scrollTo({top:0,behavior:'auto'});$('#main').focus({preventScroll:true});}$('#side-nav').classList.remove('mobile-open');$('#mobile-menu').setAttribute('aria-expanded','false');}
+  function render(scroll=false){
+    const current=route(),hash=location.hash;
+    if(window.StudyRouteData&&!window.StudyRouteData.ready(current)){
+      $('#main').innerHTML='<p class="loading" role="status">正在载入本页资料…</p>';
+      window.StudyRouteData.ensure(current).then(()=>{if(location.hash===hash)render(scroll);}).catch(error=>{if(location.hash===hash)Runtime.fail(error.message);});return;
+    }
+    try{renderContent(scroll);}catch(error){Runtime.fail('本页数据暂时不可用，请重试或选择其他页面。');console.warn('Course render failed:',error.message);}
+  }
+  function renderContent(scroll=false){const r=route();if(lastRoute!==r.name+'/'+r.id){state.limit=6;state.search=r.params.get('q')||'';state.filter=r.params.get('kind')||'all';state.concept='';resetQuestion();}nav();let html;if(D.kind==='atlas')html=atlasPage(r);else html=({home:courseHome,chapters:chaptersPage,materials:materialsPage,bank:bankPage,mistakes:mistakesPage,mine:minePage}[r.name]?.()||(r.name==='chapter'?chapterPage(r.id):r.name==='source'?sourcePage(r.id,r.params):missing()));$('#main').innerHTML=html;document.title=(r.name==='home'?D.name:$('#main h1')?.textContent||D.name)+' · 温医大整合课程';lastRoute=r.name+'/'+r.id;if(scroll){window.scrollTo({top:0,behavior:'auto'});$('#main').focus({preventScroll:true});}$('#side-nav').classList.remove('mobile-open');$('#mobile-menu').setAttribute('aria-expanded','false');}
 
-  function atlasHome(){return `<section class="overview">${pageHead('医学图谱','奈特图谱为主，课件图补充。按部位看图，对照课程复习。','', '共享医学资料')}<div class="hero-actions"><a class="button primary" href="#book/ATL03?page=31">进入奈特局解图谱</a><a class="button" href="#books">全部奈特图谱</a><a class="button quiet" href="#photos">课件与课堂图</a></div></section><section class="section-block"><div class="section-head"><h2>按局部找图</h2></div><div class="group-list">${[['头颈部',53],['胸部',204],['腹部',269],['上肢',431],['下肢',497],['盆和会阴',369],['背部与脊髓',175],['断面解剖',559]].map(([title,page])=>`<a class="group-button" href="#book/ATL03?page=${page}"><strong>${title}</strong><span>奈特第三版 · PDF第${page}页起 →</span></a>`).join('')}</div></section><section class="group-list"><a class="group-button" href="#books"><strong>三本奈特图谱</strong><span>系统解剖、区域解剖、神经解剖<br>共${D.books.reduce((n,b)=>n+b.pageImages,0)}个网页图页</span></a><a class="group-button" href="#slides"><strong>组织学与病理</strong><span>正常虚拟切片与病理照片<br>原有122条原站入口</span></a><a class="group-button" href="#manuals"><strong>影像实训</strong><span>13份手册目录<br>选择本机PDF阅读</span></a><a class="group-button" href="#photos"><strong>课件与课堂图补充</strong><span>281张局解图片<br>按部位、课件筛选</span></a></section><div class="home-bottom"><section><h2>配合课程复习</h2><p><a data-site="regional-anatomy" href="${esc(Links.url('regional-anatomy')||'#sites')}">局部解剖学：知识点、口诀与题目 →</a></p><div class="inline-links">${[['regional-anatomy','局部解剖学'],['urinary-system','泌尿系统'],['immune-system-diseases','免疫系统'],['cardiovascular-system','心血管系统'],['hematology','血液系统']].map(([id,name])=>`<a href="${id==='regional-anatomy'?'#photos':'#slides?course='+id}">${name}</a>`).join('')}</div></section><section><h2>更新日志</h2><p class="small">2026.11.26</p><p>接入三本奈特的可翻阅图页，补齐局解章节对应。保留课件与课堂原图，以及组织病理和影像入口。</p></section></div>`;}
-  function booksPage(){const query=state.search.trim(),list=D.books.filter(b=>[b.title,...b.chapters.map(c=>c.title),...b.bookmarks.map(c=>c.title)].join(' ').includes(query));return pageHead('奈特解剖图谱','保留原图中的结构名称与指示线，按目录、书签和原PDF页码翻阅。')+`<div class="toolbar">${search('搜索图谱、部位或书签…')}</div><div class="netter-books">${list.map(b=>`<article class="book-card"><a href="#book/${b.id}?page=${b.firstPage}"><img src="${esc(b.pageBase)}page-${String(b.previewPage).padStart(3,'0')}.jpg" alt="${esc(b.title)}图页示例" loading="lazy"></a><div><span class="pill">${b.id==='ATL03'?'局解优先':'补充图谱'}</span><h2><a href="#book/${b.id}?page=${b.firstPage}">${esc(b.title)}</a></h2><p>原PDF ${b.pages}页 · 已接入${b.pageImages}个图页</p><p class="small muted">网页范围：原PDF第${b.firstPage}—${b.lastPage}页</p><div class="hero-actions"><a class="button primary" href="#book/${b.id}?page=${b.firstPage}">打开图谱</a>${favorite('book:'+b.id)}</div></div></article>`).join('')}</div>`;}
+  function atlasHome(){return `<section class="overview">${pageHead('医学图谱','奈特图谱为主，课件图补充。按部位看图，对照课程复习。','', '共享医学资料')}<div class="hero-actions"><a class="button primary" href="#book/ATL03?page=31">进入奈特局解图谱</a><a class="button" href="#books">全部奈特图谱</a><a class="button quiet" href="#photos">课件与课堂图</a></div></section><section class="section-block"><div class="section-head"><h2>按局部找图</h2></div><div class="group-list">${[['头颈部',53],['胸部',204],['腹部',269],['上肢',431],['下肢',497],['盆和会阴',369],['背部与脊髓',175],['断面解剖',559]].map(([title,page])=>`<a class="group-button" href="#book/ATL03?page=${page}"><strong>${title}</strong><span>奈特第三版 · PDF第${page}页起 →</span></a>`).join('')}</div></section><section class="group-list"><a class="group-button" href="#histology"><strong>组织学图文</strong><span>19章 · 细胞、图片与结构特点<br>第10版教材 · 2024年</span></a><a class="group-button" href="#books"><strong>三本奈特图谱</strong><span>系统解剖、区域解剖、神经解剖<br>共${D.books.reduce((n,b)=>n+b.pageImages,0)}个网页图页</span></a><a class="group-button" href="#slides"><strong>组织学与病理</strong><span>正常虚拟切片与病理照片<br>原有122条原站入口</span></a><a class="group-button" href="#manuals"><strong>影像实训</strong><span>13份手册目录<br>选择本机PDF阅读</span></a><a class="group-button" href="#photos"><strong>课件与课堂图补充</strong><span>281张局解图片<br>按部位、课件筛选</span></a></section><div class="home-bottom"><section><h2>配合课程复习</h2><p><a data-site="regional-anatomy" href="${esc(Links.url('regional-anatomy')||'#sites')}">局部解剖学：知识点、口诀与题目 →</a></p><div class="inline-links">${[['regional-anatomy','局部解剖学'],['urinary-system','泌尿系统'],['immune-system-diseases','免疫系统'],['cardiovascular-system','心血管系统'],['hematology','血液系统']].map(([id,name])=>`<a href="${id==='regional-anatomy'?'#photos':'#slides?course='+id}">${name}</a>`).join('')}</div></section><section><h2>更新日志</h2><p class="small">2026.11.26</p><p>接入三本奈特的可翻阅图页，补齐局解章节对应。保留课件与课堂原图，以及组织病理和影像入口。</p></section></div>`;}
+  function booksPage(){const query=state.search.trim(),list=D.books.filter(b=>[b.title,...b.chapters.map(c=>c.title),...b.bookmarks.map(c=>c.title)].join(' ').includes(query));return pageHead('奈特解剖图谱','保留原图中的结构名称与指示线，按目录、书签和原PDF页码翻阅。')+`<div class="toolbar">${search('搜索图谱、部位或书签…')}</div><div class="netter-books">${list.map(b=>`<article class="book-card"><a href="#book/${b.id}?page=${b.firstPage}">${Media.image(b.pageBase+'page-'+String(b.previewPage).padStart(3,'0')+'.jpg',{size:'thumb',alt:b.title+'图页示例'})}</a><div><span class="pill">${b.id==='ATL03'?'局解优先':'补充图谱'}</span><h2><a href="#book/${b.id}?page=${b.firstPage}">${esc(b.title)}</a></h2><p>原PDF ${b.pages}页 · 已接入${b.pageImages}个图页</p><p class="small muted">网页范围：原PDF第${b.firstPage}—${b.lastPage}页</p><div class="hero-actions"><a class="button primary" href="#book/${b.id}?page=${b.firstPage}">打开图谱</a>${favorite('book:'+b.id)}</div></div></article>`).join('')}</div>`;}
   function externalRow(r){return `<article class="resource-row"><span class="resource-mark">${r.kind==='normal'?'切片':'图片'}</span><div class="resource-info"><h3><a href="#external/${r.id}">${esc(r.name)}</a></h3>${Years.source(r.id)}<p>${esc(r.type)} · ${esc(r.categories.join(' / '))}</p><p class="source-name">${esc(r.source)}</p></div><div class="resource-actions">${favorite('external:'+r.id)}<a class="button" href="#external/${r.id}">查看资料</a></div></article>`;}
-  function slidesPage(params){const q=state.search.trim().toLowerCase(),course=params.get('course');let list=D.externalResources.filter(r=>(state.filter==='all'||r.kind===state.filter||(state.filter==='gross'&&r.kind==='clinical'))&&[r.name,r.original,...r.categories].join(' ').toLowerCase().includes(q));if(course){const ids=(D.courseAtlasLinks.find(c=>c.courseId===course)?.resourceIds)||[];list=list.filter(r=>ids.includes(r.id));}return pageHead('组织学与病理','虚拟切片、静态显微照片和大体图片分别标注，进入原站查看。')+`<div class="toolbar">${search('搜索器官、疾病或分类…')}${filters([['all','全部'],['normal','正常组织'],['micro','显微病理'],['gross','大体与外观']])}</div>${course?'<p class="muted small" style="margin-bottom:15px">显示所选课程的同器官或主题资料；不代表同一病例或试题证据。</p>':''}`+(list.length?`<div class="resource-list">${list.slice(0,state.limit).map(externalRow).join('')}</div>${more(list.length)}`:empty('此分类暂未收录对应资料','可以查看全部资源，后续继续补充专项阅片条目。','#slides','查看全部资源'));}
+  function slidesPage(params){const q=state.search.trim().toLowerCase(),course=params.get('course');let list=D.externalResources.filter(r=>(state.filter==='all'||r.kind===state.filter||(state.filter==='gross'&&r.kind==='clinical'))&&[r.name,r.original,...r.categories].join(' ').toLowerCase().includes(q));if(course){const ids=(D.courseAtlasLinks.find(c=>c.courseId===course)?.resourceIds)||[];list=list.filter(r=>ids.includes(r.id));}return pageHead('组织学与病理','教材图文、正常切片与病理图片，沿用原阅片入口。')+`<section class="content-panel"><h2>组织学图文</h2><p>19章、217条细胞与结构要点，名称、图片与特点一起查看。</p><a class="button" href="#histology">进入组织学图文</a><p><a class="text-button" href="https://syrius-qihao.github.io/disease-biology-class/#knowledge">关联课程知识点</a> · <a class="text-button" href="https://syrius-qihao.github.io/disease-biology-class/#diseases">系统疾病机制示例</a></p></section>`+`<div class="toolbar">${search('搜索器官、疾病或分类…')}${filters([['all','全部'],['normal','正常组织'],['micro','显微病理'],['gross','大体与外观']])}</div>${course?'<p class="muted small" style="margin-bottom:15px">显示所选课程的同器官或主题资料；不代表同一病例或试题证据。</p>':''}`+(list.length?`<div class="resource-list">${list.slice(0,state.limit).map(externalRow).join('')}</div>${more(list.length)}`:empty('此分类暂未收录对应资料','可以查看全部资源，后续继续补充专项阅片条目。','#slides','查看全部资源'));}
   function externalPage(id){const r=D.externalResources.find(x=>x.id===id);if(!r)return missing();const url=safeUrl(r.url);return `<div class="breadcrumbs"><a href="#slides">组织学与病理</a><span>/</span><span>${esc(r.categories[0])}</span></div>`+pageHead(r.name,r.type,favorite('external:'+id))+`<section class="content-panel"><dl class="details-list"><dt>资料年份</dt><dd>${Years.source(r.id)}</dd><dt>原名</dt><dd>${esc(r.original)}</dd><dt>类型</dt><dd>${esc(r.type)}</dd><dt>来源</dt><dd>${esc(r.source)}</dd>${r.tissue?`<dt>标本</dt><dd>${esc(r.tissue)}</dd>`:''}${r.stain?`<dt>染色</dt><dd>${esc(r.stain)}</dd>`:''}<dt>分类</dt><dd>${esc(r.categories.join(' / '))}</dd></dl><div class="hero-actions">${url?`<a class="button primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${r.kind==='normal'?'在原站阅片':'在原站查看图片'}</a>`:''}</div></section>`;}
   function manualsPage(){const q=state.search.trim();const list=D.manuals.filter(m=>m.title.includes(q));return pageHead('影像实训','按系统保留手册目录；选择本机PDF后可直接翻阅。')+`<div class="toolbar">${search('搜索器官或手册名称…')}</div><div class="resource-list">${list.map(m=>`<article class="resource-row"><span class="resource-mark">PDF</span><div class="resource-info"><h3><a href="#manual/${m.id}">${esc(m.title)}</a></h3>${Years.source(m.id)}<p>${m.pages}页 · 影像实训手册</p></div><div class="resource-actions">${favorite('manual:'+m.id)}<a class="button" href="#manual/${m.id}">查看目录</a></div></article>`).join('')}</div>`;}
   function localReaderPage(id,kind,params){const b=(kind==='book'?D.books:D.manuals).find(b=>b.id===id);if(!b)return missing();const page=Math.max(1,Math.min(b.pages,Number(params.get('page'))||1));const active=state.pdf?.resourceId===kind+':'+id;const q=state.search.trim();const outline=q?(b.bookmarks||b.chapters).filter(c=>c.title.includes(q)):b.chapters;return `<div class="breadcrumbs"><a href="#${kind==='book'?'books':'manuals'}">${kind==='book'?'解剖学图谱':'影像实训'}</a><span>/</span><span>PDF阅读</span></div>`+pageHead(b.title,`${b.pages}个PDF物理页；目录页码与书内印刷页码可能不同。`,favorite(kind+':'+id))+`${kind==='manual'?Years.source(id):''}<div class="reader-layout"><aside class="book-chapters"><details open><summary>章节与目录</summary><div style="margin:14px 0">${search('搜索目录与书签…')}</div>${outline.slice(0,60).map(c=>`<button type="button" class="${c.page===page?'active':''}" data-reader-page="${c.page}" data-reader-id="${id}" data-reader-kind="${kind}">${esc(c.title)} · ${c.page}</button>`).join('')}</details></aside><div class="reader-main"><div class="reader-toolbar"><label>PDF页码 <input type="number" min="1" max="${b.pages}" value="${page}" id="reader-page"></label><button class="button" type="button" data-reader-go="${id}" data-reader-kind="${kind}">跳转</button><button class="button" type="button" data-pdf="${kind}:${id}">${active?'更换本机PDF':'选择本机PDF'}</button>${active?`<a class="button" href="${esc(state.pdf.url)}#page=${page}" target="_blank" rel="noopener">单独打开PDF</a>`:''}</div>${active?`<p class="muted small" style="padding:10px 16px">正在阅读：${esc(state.pdf.name)}</p><iframe class="pdf-frame" title="${esc(b.title)}PDF阅读区" src="${esc(state.pdf.url)}#page=${page}"></iframe>`:`<div class="reader-empty"><h2>打开你保存的PDF</h2><p>目录已经就绪。选择本机文件即可阅读，文件保留在你的设备上。</p><button class="button primary" type="button" data-pdf="${kind}:${id}">选择本机PDF</button><p class="small">移动设备若不显示内嵌阅读区，可使用“单独打开PDF”。</p></div>`}</div></div>`;}
   let galleryVisible=[];
-  function imageCard(x){return `<article class="photo-card"><button class="image-open" type="button" data-image-id="${esc(x.id)}" aria-label="放大${esc(x.title)}"><img src="${esc(x.url)}" alt="${esc(x.title)}" loading="lazy" decoding="async" width="${x.width}" height="${x.height}"></button><div class="image-caption"><strong>${esc(x.title)}</strong><small>${esc(x.sourceName)}${Years.source(x.sourceId)}${x.page?' · PDF第'+x.page+'页':''}</small></div></article>`;}
+  function imageCard(x){return `<article class="photo-card"><button class="image-open" type="button" data-image-id="${esc(x.id)}" aria-label="放大${esc(x.title)}">${Media.image(x.url,{size:'thumb',alt:x.title,width:x.width,height:x.height})}</button><div class="image-caption"><strong>${esc(x.title)}</strong><small>${esc(x.sourceName)}${Years.source(x.sourceId)}${x.page?' · PDF第'+x.page+'页':''}</small></div></article>`;}
   function photosPage(){const r=route(),sid=r.params.get('source'),query=state.search.trim().toLowerCase();let list=(D.images||[]).filter(x=>(state.filter==='all'||x.regionId===state.filter)&&(!sid||x.sourceId===sid)&&[x.title,x.sourceName,x.region].join(' ').toLowerCase().includes(query));galleryVisible=list.map(x=>x.id);const regions=[...new Map((D.images||[]).map(x=>[x.regionId,x.region]))];return pageHead('局部解剖图谱',`${list.length}张图片${sid?' · 按课件筛选':''}，点击放大。`)+`<div class="toolbar">${search('搜索部位或来源课件…')}${filters([['all','全部'],...regions])}</div>${sid?'<p style="margin-bottom:16px"><a href="#photos">清除课件筛选 →</a></p>':''}`+(list.length?`<section class="photo-grid">${list.slice(0,state.limit).map(imageCard).join('')}</section>${more(list.length)}`:empty('没有找到图片','可以更换关键词或清除筛选。','#photos','查看全部图片'));}
-  function openImage(id){const x=(D.images||[]).find(x=>x.id===id);if(!x)return;const list=galleryVisible.includes(id)?galleryVisible:(D.images||[]).map(x=>x.id),index=list.indexOf(id);$('#info-dialog').classList.add('image-dialog');info(x.title,`<div class="zoom-image"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(x.url)}" alt="${esc(x.title)}" width="${x.width}" height="${x.height}"></a></div><p class="source-name">${esc(x.sourceName)}${Years.source(x.sourceId)}${x.page?' · PDF第'+x.page+'页':''}</p><div class="question-actions"><button class="button" type="button" data-image-id="${esc(list[Math.max(0,index-1)])}" ${index===0?'disabled':''}>上一张</button><span>${index+1} / ${list.length}</span><button class="button" type="button" data-image-id="${esc(list[Math.min(list.length-1,index+1)])}" ${index===list.length-1?'disabled':''}>下一张</button><a class="button" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">查看原图</a></div>`);}
+  function openImage(id){const x=(D.images||[]).find(x=>x.id===id);if(!x)return;const list=galleryVisible.includes(id)?galleryVisible:(D.images||[]).map(x=>x.id),index=list.indexOf(id);$('#info-dialog').classList.add('image-dialog');info(x.title,`<div class="zoom-image"><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${Media.image(x.url,{size:'preview',alt:x.title,width:x.width,height:x.height,eager:true})}</a></div><p class="source-name">${esc(x.sourceName)}${Years.source(x.sourceId)}${x.page?' · PDF第'+x.page+'页':''}</p><div class="question-actions"><button class="button" type="button" data-image-id="${esc(list[Math.max(0,index-1)])}" ${index===0?'disabled':''}>上一张</button><span>${index+1} / ${list.length}</span><button class="button" type="button" data-image-id="${esc(list[Math.min(list.length-1,index+1)])}" ${index===list.length-1?'disabled':''}>下一张</button><a class="button" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">查看高清原图</a><button class="button" type="button" data-load-original>载入高清原图</button></div>`);}
   document.addEventListener('click',e=>{const imageButton=e.target.closest('[data-image-id]');if(imageButton){openImage(imageButton.dataset.imageId);return;}if(e.target.closest('[data-close-dialog]'))$('#info-dialog').classList.remove('image-dialog');});
   document.addEventListener('keydown',e=>{if(!$('#info-dialog').open||!$('#info-dialog').classList.contains('image-dialog'))return;if(e.key==='ArrowRight')$('#dialog-body [data-image-id]:last-of-type')?.click();if(e.key==='ArrowLeft')$('#dialog-body [data-image-id]:first-of-type')?.click();});
-  function readerPage(id,kind,params){if(kind!=='book')return localReaderPage(id,kind,params);const b=D.books.find(b=>b.id===id);if(!b?.pageBase)return localReaderPage(id,kind,params);const requested=Number(params.get('page'))||b.firstPage,page=Math.max(b.firstPage,Math.min(b.lastPage,requested)),query=state.search.trim(),outline=query?b.bookmarks.filter(c=>c.title.includes(query)):b.chapters;const url=b.pageBase+'page-'+String(page).padStart(3,'0')+'.jpg',label=b.bookmarks.filter(x=>x.page===page).at(-1)?.title||'奈特图页';return `<div class="breadcrumbs"><a href="#books">奈特图谱</a><span>/</span><span>${esc(b.title)}</span></div>`+pageHead(label,`${b.title} · 原PDF第${page}页`,favorite('book:'+id))+`${kind==='manual'?Years.source(id):''}<div class="reader-layout"><aside class="book-chapters"><details open><summary>章节与书签</summary><div style="margin:14px 0">${search('搜索图谱书签…')}</div>${outline.slice(0,100).map(c=>`<button type="button" class="${c.page===page?'active':''}" data-reader-page="${c.page}" data-reader-id="${id}" data-reader-kind="book">${esc(c.title)} · ${c.page}</button>`).join('')}</details></aside><section class="reader-main"><div class="reader-toolbar"><button class="button" data-reader-page="${page-1}" data-reader-id="${id}" data-reader-kind="book" ${page===b.firstPage?'disabled':''}>上一页</button><label>原PDF页码 <input id="reader-page" type="number" min="${b.firstPage}" max="${b.lastPage}" value="${page}"></label><button class="button" data-reader-go="${id}" data-reader-kind="book">跳转</button><button class="button" data-reader-page="${page+1}" data-reader-id="${id}" data-reader-kind="book" ${page===b.lastPage?'disabled':''}>下一页</button><a class="button" href="${esc(url)}" target="_blank" rel="noopener noreferrer">放大原图</a></div><div class="netter-page"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="放大当前图页"><img src="${esc(url)}" alt="${esc(label)}，${esc(b.title)}，原PDF第${page}页" decoding="async"></a></div><p class="reader-caption">${esc(b.filename)} · 原PDF第${page}页 · ${page-b.firstPage+1} / ${b.pageImages}个网页图页</p></section></div>`;}
+  function readerPage(id,kind,params){if(kind!=='book')return localReaderPage(id,kind,params);const b=D.books.find(b=>b.id===id);if(!b?.pageBase)return localReaderPage(id,kind,params);const requested=Number(params.get('page'))||b.firstPage,page=Math.max(b.firstPage,Math.min(b.lastPage,requested)),query=state.search.trim(),outline=query?b.bookmarks.filter(c=>c.title.includes(query)):b.chapters;const url=b.pageBase+'page-'+String(page).padStart(3,'0')+'.jpg',label=b.bookmarks.filter(x=>x.page===page).at(-1)?.title||'奈特图页';return `<div class="breadcrumbs"><a href="#books">奈特图谱</a><span>/</span><span>${esc(b.title)}</span></div>`+pageHead(label,`${b.title} · 原PDF第${page}页`,favorite('book:'+id))+`${kind==='manual'?Years.source(id):''}<div class="reader-layout"><aside class="book-chapters"><details open><summary>章节与书签</summary><div style="margin:14px 0">${search('搜索图谱书签…')}</div>${outline.slice(0,100).map(c=>`<button type="button" class="${c.page===page?'active':''}" data-reader-page="${c.page}" data-reader-id="${id}" data-reader-kind="book">${esc(c.title)} · ${c.page}</button>`).join('')}</details></aside><section class="reader-main"><div class="reader-toolbar"><button class="button" data-reader-page="${page-1}" data-reader-id="${id}" data-reader-kind="book" ${page===b.firstPage?'disabled':''}>上一页</button><label>原PDF页码 <input id="reader-page" type="number" min="${b.firstPage}" max="${b.lastPage}" value="${page}"></label><button class="button" data-reader-go="${id}" data-reader-kind="book">跳转</button><button class="button" data-reader-page="${page+1}" data-reader-id="${id}" data-reader-kind="book" ${page===b.lastPage?'disabled':''}>下一页</button><a class="button" href="${esc(url)}" target="_blank" rel="noopener noreferrer">放大原图</a></div><div class="netter-page"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="放大当前图页">${Media.image(url,{size:'preview',alt:label+'，'+b.title+'，原PDF第'+page+'页',eager:true})}</a></div><p class="reader-caption">${esc(b.filename)} · 原PDF第${page}页 · ${page-b.firstPage+1} / ${b.pageImages}个网页图页</p></section></div>`;}
 
   document.addEventListener('keydown',e=>{const r=route();if(r.name!=='book'||$('#info-dialog').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const b=D.books.find(b=>b.id===r.id);if(!b?.pageBase)return;let page=Number(r.params.get('page'))||b.firstPage;if(e.key==='ArrowLeft')page--;else if(e.key==='ArrowRight')page++;else return;e.preventDefault();location.hash='book/'+b.id+'?page='+Math.max(b.firstPage,Math.min(b.lastPage,page));});
 
-  function atlasPage(r){if(r.name==='book'||r.name==='manual')return readerPage(r.id,r.name,r.params);if(r.name==='external')return externalPage(r.id);return ({home:atlasHome,books:booksPage,slides:()=>slidesPage(r.params),manuals:manualsPage,photos:photosPage,mine:minePage}[r.name]||missing)();}
+  function atlasPage(r){if(r.name==='histology')return window.HistologyStudy.render(r,{pageHead,favorite,visit,info,rerender:()=>render()});if(r.name==='book'||r.name==='manual')return readerPage(r.id,r.name,r.params);if(r.name==='external')return externalPage(r.id);return ({home:atlasHome,books:booksPage,slides:()=>slidesPage(r.params),manuals:manualsPage,photos:photosPage,mine:minePage}[r.name]||missing)();}
 
-  function updateSearch(event){state.search=event.target.value;state.limit=18;const caret=event.target.selectionStart;render();const input=$('[data-search]');if(input){input.focus();try{input.setSelectionRange(caret,caret);}catch{}}}
+  function updateSearch(event){state.search=event.target.value;state.limit=6;const caret=event.target.selectionStart;render();const input=$('[data-search]');if(input){input.focus();try{input.setSelectionRange(caret,caret);}catch{}}}
   document.addEventListener('input',e=>{if(e.target.matches('[data-written-answer]'))state.writtenAnswers[e.target.dataset.writtenAnswer]=e.target.value;if(e.target.matches('[data-search]'))updateSearch(e);});
   document.addEventListener('change',e=>{if(e.target.matches('.option input')&&!state.submitted){if(e.target.type==='radio')state.selection=[e.target.value];else state.selection=[...document.querySelectorAll('.option input:checked')].map(i=>i.value);}});
   document.addEventListener('click',e=>{
@@ -83,8 +176,8 @@
     const b=e.target.closest('button');if(!b)return;
     if(b.id==='mobile-menu'){const open=$('#side-nav').classList.toggle('mobile-open');b.setAttribute('aria-expanded',String(open));return;}
     if(b.hasAttribute('data-close-dialog')){$('#info-dialog').close();return;}
-    if(b.hasAttribute('data-filter')){state.filter=b.dataset.filter;state.limit=18;state.questionIndex=0;resetQuestion();render();return;}
-    if(b.hasAttribute('data-more')){state.limit+=18;render();return;}
+    if(b.hasAttribute('data-filter')){state.filter=b.dataset.filter;state.limit=6;state.questionIndex=0;resetQuestion();render();return;}
+    if(b.hasAttribute('data-more')){state.limit+=6;render();return;}
     if(b.dataset.favorite){try{store.toggleFavorite(b.dataset.favorite);render();}catch{}return;}
     if(b.dataset.concept){state.concept=b.dataset.concept;render();return;}
     if(b.dataset.saveNote){try{store.saveNote('chapter:'+b.dataset.saveNote,$('#chapter-note').value);toast('本章笔记已保存在当前浏览器。');}catch{}return;}
@@ -113,6 +206,6 @@
   document.querySelectorAll('[data-site]').forEach(a=>{a.href=Links.url(a.dataset.site)||'#sites';});
   document.querySelector('[data-account]').href='https://syrius-qihao.github.io/course-atlas/#account';
   if(D.kind==='atlas'){$('.app-layout').classList.add('atlas-layout');$('#atlas-header-link').hidden=true;}
-  if('serviceWorker' in navigator&&location.protocol!=='file:'&&window.isSecureContext){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{}));}
+  if('serviceWorker' in navigator&&location.protocol!=='file:'&&window.isSecureContext){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>toast('离线目录暂时不可用，联网学习不受影响。')));}
   offline();render();
 })();

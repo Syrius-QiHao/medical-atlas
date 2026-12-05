@@ -14,6 +14,7 @@
     return {key,read,toggleFavorite,visit,saveNote,attempt,removeWrong};
   }
   function evaluate(question,selection){
+    if(question&&(question.requiresReview||question.autoGrade===false||question.answerVerified===false||['draft','needs-review','legacy-imported','pending','disputed','unverified','rejected'].includes(question.review?.status||question.review)||/存疑|待核|未核|不完整|答案冲突/.test(question.reviewStatus||'')))throw new Error('本题答案存疑，暂不判分。');
     if(!question||!['single','multiple'].includes(question.type))throw new Error('This question needs self assessment');
     const options=new Set((question.options||[]).map(o=>o.id));
     const chosen=[...new Set(selection)].sort();
